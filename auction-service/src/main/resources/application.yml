@@ -1,0 +1,44 @@
+server:
+  port: 8083
+  address: localhost
+spring:
+  application:
+    name: auction-service
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 20000
+fabbid:
+  owner: auction
+  gateway: ${GATEWAY_URL:http://localhost:8080}
+  storage: ${STORAGE_DIR:${user.home}/.fabbid/storage}/auction
+  database-url: ${DB_URL:jdbc:h2:tcp://localhost:9092/./fabbid;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}
+  database-user: ${DB_USER:sa}
+  database-password: ${DB_PASSWORD:fabbid-local}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    hostname: localhost
+    prefer-ip-address: false
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+fabbid-security:
+  internal-secret: ${INTERNAL_SECRET:local-fabbid-internal-dev-only-change-me-4B1A8C9D}
+  jwt-secret: ${JWT_SECRET:local-fabbid-jwt-dev-only-change-me-9D7C2A6F}
