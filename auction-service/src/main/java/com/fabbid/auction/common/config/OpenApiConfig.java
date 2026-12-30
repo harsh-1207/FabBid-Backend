@@ -1,0 +1,24 @@
+package com.fabbid.auction.common.config;
+
+import org.springframework.context.annotation.*;
+
+@Configuration
+public class OpenApiConfig {
+  @Bean
+  io.swagger.v3.oas.models.OpenAPI openAPI() {
+    return new io.swagger.v3.oas.models.OpenAPI()
+        .servers(
+            java.util.List.of(
+                new io.swagger.v3.oas.models.servers.Server().url("http://localhost:8080")))
+        .components(
+            new io.swagger.v3.oas.models.Components()
+                .addSecuritySchemes(
+                    "bearerAuth",
+                    new io.swagger.v3.oas.models.security.SecurityScheme()
+                        .type(io.swagger.v3.oas.models.security.SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")))
+        .addSecurityItem(
+            new io.swagger.v3.oas.models.security.SecurityRequirement().addList("bearerAuth"));
+  }
+}
