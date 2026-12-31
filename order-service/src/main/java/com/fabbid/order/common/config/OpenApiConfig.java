@@ -5,11 +5,11 @@ import org.springframework.context.annotation.*;
 @Configuration
 public class OpenApiConfig {
   @Bean
-  io.swagger.v3.oas.models.OpenAPI openAPI() {
+  io.swagger.v3.oas.models.OpenAPI openAPI(@org.springframework.beans.factory.annotation.Value("${fabbid.public-gateway}") String gateway) {
     return new io.swagger.v3.oas.models.OpenAPI()
         .servers(
             java.util.List.of(
-                new io.swagger.v3.oas.models.servers.Server().url("http://localhost:8080")))
+                new io.swagger.v3.oas.models.servers.Server().url(gateway)))
         .components(
             new io.swagger.v3.oas.models.Components()
                 .addSecuritySchemes(

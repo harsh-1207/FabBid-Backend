@@ -59,6 +59,7 @@ public class RfqServiceImpl implements RfqService {
   private final RfqRepository rfqRepository;
   private final CompanyAccessPolicy companyAccess;
   private final AuctionClient auctionClient;
+  @org.springframework.beans.factory.annotation.Value("${fabbid.currencies}") private String currencies;
 
   private final RfqDocumentRepository rfqDocumentRepository;
   private final QuotationRepository quotationRepository;
@@ -326,7 +327,7 @@ public class RfqServiceImpl implements RfqService {
     r.industry = enumValue(b, "industry", Industry.class);
     r.currencyCode = required(b, "currencyCode", 3);
     require(
-        Set.of(System.getenv().getOrDefault("CURRENCIES", "INR,USD,EUR,GBP").split(","))
+        Set.of(currencies.split(","))
             .contains(r.currencyCode),
         "Unsupported currency");
     r.quotationSubmittionDeadline = time(b, "quotationSubmittionDeadline");

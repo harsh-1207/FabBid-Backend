@@ -57,10 +57,10 @@ public class GatewayRoutes {
   }
 
   @Bean
-  CorsWebFilter cors() {
+  CorsWebFilter cors(@org.springframework.beans.factory.annotation.Value("${fabbid.frontend-origin}") String origin) {
     CorsConfiguration c = new CorsConfiguration();
     c.setAllowedOrigins(
-        List.of(System.getenv().getOrDefault("FRONTEND_ORIGIN", "http://localhost:4200")));
+        List.of(origin));
     c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     c.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id"));
     c.setExposedHeaders(List.of("Content-Disposition"));

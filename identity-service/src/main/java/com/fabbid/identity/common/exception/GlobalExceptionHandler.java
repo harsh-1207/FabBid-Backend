@@ -37,7 +37,7 @@ public class GlobalExceptionHandler {
     org.springframework.transaction.TransactionSystemException.class
   })
   ResponseEntity<?> conflict(Exception e, HttpServletRequest r) {
-    return response(409, "Concurrent update or database constraint violation", r);
+    return response(409, DuplicateCompanyConstraint.message(e), r);
   }
 
   @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
@@ -52,6 +52,8 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<?> unknown(Exception e, HttpServletRequest r) {
+    String duplicate = DuplicateCompanyConstraint.duplicate(e);
+    if (duplicate != null) return response(409, duplicate, r);
     org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class)
         .error("Request failed: {}", r.getRequestURI(), e);
     return response(500, "Internal server error", r);

@@ -59,8 +59,8 @@ public class PurchaseOrder implements org.springframework.data.domain.Persistabl
   }
 
   public PurchaseOrder() {}
-  @Lob @Basic(fetch=FetchType.LAZY)
-  @Column(name="advance_payment_proof", columnDefinition="BINARY LARGE OBJECT")
+  @Basic(fetch=FetchType.LAZY)
+  @Column(name="advance_payment_proof", columnDefinition="BYTEA")
   public byte[] advancePaymentProof;
   @Column(name="advance_payment_reference", columnDefinition="VARCHAR(100)")
   public String advancePaymentReference;
@@ -78,8 +78,8 @@ public class PurchaseOrder implements org.springframework.data.domain.Persistabl
   public String advancePaymentRejectionReason;
   @Column(name="advance_invoice_generated_at", columnDefinition="TIMESTAMP WITH TIME ZONE")
   public OffsetDateTime advanceInvoiceGeneratedAt;
-  @Lob @Basic(fetch=FetchType.LAZY)
-  @Column(name="final_payment_proof", columnDefinition="BINARY LARGE OBJECT")
+  @Basic(fetch=FetchType.LAZY)
+  @Column(name="final_payment_proof", columnDefinition="BYTEA")
   public byte[] finalPaymentProof;
   @Column(name="final_payment_reference", columnDefinition="VARCHAR(100)")
   public String finalPaymentReference;

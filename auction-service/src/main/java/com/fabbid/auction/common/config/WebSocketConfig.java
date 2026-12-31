@@ -21,6 +21,8 @@ import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   private final org.springframework.beans.factory.ObjectProvider<AuctionService> auction;
   private final CompanyAccessPolicy companyAccess;
+  @org.springframework.beans.factory.annotation.Value("${fabbid.frontend-origin}") private String frontendOrigin;
+  @org.springframework.beans.factory.annotation.Value("${fabbid.public-gateway}") private String gatewayOrigin;
   private final java.util.concurrent.ConcurrentMap<String, Actor> sessions =
       new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -40,8 +42,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   public void registerStompEndpoints(StompEndpointRegistry r) {
     r.addEndpoint("/ws/auctions")
         .setAllowedOrigins(
-            System.getenv().getOrDefault("FRONTEND_ORIGIN", "http://localhost:4200"),
-            "http://localhost:8080")
+            frontendOrigin, gatewayOrigin)
         .setHandshakeHandler(
             new DefaultHandshakeHandler() {
               protected Principal determineUser(

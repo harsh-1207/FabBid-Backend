@@ -1,6 +1,6 @@
 server:
-  port: 8761
-  address: localhost
+  port: ${SERVER_PORT}
+  address: ${SERVER_ADDRESS}
 spring:
   application:
     name: discovery-server
@@ -17,6 +17,3 @@ management:
     web:
       exposure:
         include: health,info
-fabbid-security:
-  internal-secret: ${INTERNAL_SECRET:local-fabbid-internal-dev-only-change-me-4B1A8C9D}
-  jwt-secret: ${JWT_SECRET:local-fabbid-jwt-dev-only-change-me-9D7C2A6F}

@@ -1,0 +1,247 @@
+pipeline {
+    agent { label 'dev_environment' }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        buildDiscarder(logRotator(numToKeepStr: '3'))
+        timeout(time: 45, unit: 'MINUTES')
+    }
+
+    parameters {
+        string(name: 'DB_SCHEMA', defaultValue: 'public', description: 'Shared existing PostgreSQL schema')
+    }
+
+    environment {
+        REPOSITORY_URL = 'https://10.23.240.36/22nd_Oct_Delhi/22nd_Oct_Digital_Commerce_and_Marketplace.git'
+        GIT_CREDENTIALS_ID = 'fab-bid-git-credentials'
+        REPOSITORY_DIRECTORY = 'repo'
+        PROJECT_DIRECTORY = 'FabBid_Backend_Microservice/identity-service'
+        SELECTED_BRANCH = 'Dev_API_Deployment'
+        IMAGE_NAME = 'fabbid-identity-service:dev'
+        CONTAINER_NAME = 'fabbid-identity-service-dev'
+        HOST_PORT = '8034'
+        CONTAINER_PORT = '8081'
+        PODMAN_NETWORK = 'fabbid-dev-network'
+        PUBLIC_GATEWAY_URL = 'http://10.23.252.118:8033'
+        EUREKA_SERVER_URL = 'http://fabbid-discovery-server-dev:8761/eureka/'
+        GATEWAY_URL = 'http://fabbid-api-gateway-dev:8080'
+        JWT_CREDENTIAL_ID = 'FABBID_JWT_SECRET'
+        INTERNAL_CREDENTIAL_ID = 'FABBID_INTERNAL_SECRET'
+        DB_URL_CREDENTIAL_ID = 'COMMERCE_DB_URL'
+        DB_CREDENTIAL_ID = 'COMMERCE_DB_CREDENTIAL'
+        STORAGE_VOLUME = 'fabbid-identity-service-storage'
+        ADMIN_EMAIL_CREDENTIAL_ID = 'FABBID_ADMIN_EMAIL'
+        ADMIN_PASSWORD_CREDENTIAL_ID = 'FABBID_ADMIN_PASSWORD'
+    }
+
+    stages {
+        stage('Verify Tools') {
+            steps {
+                bat '''
+                    @echo off
+                    git --version || exit /b 1
+                    java -version || exit /b 1
+                    call mvn --version || exit /b 1
+                    podman --version || exit /b 1
+                    podman info >nul || exit /b 1
+                '''
+                powershell '''
+                    & podman network exists $env:PODMAN_NETWORK
+                    if ($LASTEXITCODE -ne 0) { throw "Deploy discovery-server first to create the shared network" }
+                '''
+            }
+        }
+        stage('Checkout') {
+            steps {
+                deleteDir()
+                dir(env.REPOSITORY_DIRECTORY) {
+                    checkout([$class: 'GitSCM',
+                        branches: [[name: "*/${env.SELECTED_BRANCH}"]],
+                        userRemoteConfigs: [[url: env.REPOSITORY_URL,
+                         credentialsId: env.GIT_CREDENTIALS_ID]]])
+                }
+                dir("${env.REPOSITORY_DIRECTORY}/${env.PROJECT_DIRECTORY}") {
+                    bat '''
+                        @echo off
+                        if not exist pom.xml exit /b 1
+                        if not exist Containerfile exit /b 1
+                        git log -1 --oneline || exit /b 1
+                    '''
+                }
+            }
+        }
+        stage('Build') {
+            steps {
+                dir("${env.REPOSITORY_DIRECTORY}/${env.PROJECT_DIRECTORY}") {
+                    bat '''
+                        @echo off
+                        call mvn -B -ntp clean verify || exit /b 1
+                        if not exist "target\\identity-service-1.0.0.jar" exit /b 1
+                    '''
+                }
+            }
+        }
+        stage('Validate Deployment Configuration') {
+            steps {
+                withCredentials([
+                    string(credentialsId: env.JWT_CREDENTIAL_ID, variable: 'JWT_SECRET'),
+                    string(credentialsId: env.INTERNAL_CREDENTIAL_ID, variable: 'INTERNAL_SECRET'),
+                    string(credentialsId: env.DB_URL_CREDENTIAL_ID, variable: 'DB_URL'),
+                    usernamePassword(credentialsId: env.DB_CREDENTIAL_ID, usernameVariable: 'DB_USER', passwordVariable: 'DB_PASSWORD'),
+                    string(credentialsId: env.ADMIN_EMAIL_CREDENTIAL_ID, variable: 'DEV_ADMIN_EMAIL'),
+                    string(credentialsId: env.ADMIN_PASSWORD_CREDENTIAL_ID, variable: 'DEV_ADMIN_PASSWORD')
+                ]) {
+                    powershell '''
+                    if ($env:JWT_SECRET.Length -lt 32 -or $env:INTERNAL_SECRET.Length -lt 32 -or $env:JWT_SECRET -ceq $env:INTERNAL_SECRET) { throw "JWT and internal secrets must be distinct and at least 32 characters" }
+                    if ($env:DB_SCHEMA -notmatch '^[a-z_][a-z0-9_]*$') { throw "Invalid PostgreSQL schema" }
+                    if ($env:DB_URL -notmatch "^jdbc:postgresql://" -or $env:DB_URL -match "(?i)localhost|127[.]0[.]0[.]1" -or [string]::IsNullOrWhiteSpace($env:DB_USER) -or [string]::IsNullOrWhiteSpace($env:DB_PASSWORD)) { throw "Provide a reachable PostgreSQL JDBC URL and database credentials." }
+                    if ($env:DEV_ADMIN_EMAIL -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw "Invalid admin email" }
+                    if ($env:DEV_ADMIN_PASSWORD.Length -lt 12 -or [Text.Encoding]::UTF8.GetByteCount($env:DEV_ADMIN_PASSWORD) -gt 72 -or $env:DEV_ADMIN_PASSWORD -notmatch "[0-9]" -or $env:DEV_ADMIN_PASSWORD -notmatch "[^a-zA-Z0-9]" ) { throw "Admin credential does not meet the password requirements" }
+                        '''
+                }
+            }
+        }
+        stage('Remove Previous Container') {
+            steps {
+                powershell '''
+                    & podman container exists $env:CONTAINER_NAME
+                    if ($LASTEXITCODE -eq 0) {
+                        & podman rm --force $env:CONTAINER_NAME
+                        if ($LASTEXITCODE -ne 0) { throw "Container removal failed" }
+                    } elseif ($LASTEXITCODE -ne 1) { throw "Container check failed" }
+                    exit 0
+                '''
+            }
+        }
+        stage('Remove Previous Image') {
+            steps {
+                powershell '''
+                    # Also clean any leftover tag from the previous pipeline.
+                    $legacyTag = $env:IMAGE_NAME -replace ':dev$', ':candidate'
+                    foreach ($tag in @($env:IMAGE_NAME, $legacyTag)) {
+                        & podman image exists $tag
+                        if ($LASTEXITCODE -eq 0) {
+                            & podman rmi $tag
+                            if ($LASTEXITCODE -ne 0) { throw "Image removal failed: $tag" }
+                        } elseif ($LASTEXITCODE -ne 1) { throw "Image check failed: $tag" }
+                    }
+                    exit 0
+                '''
+            }
+        }
+        stage('Build Podman Image') {
+            steps {
+                dir("${env.REPOSITORY_DIRECTORY}/${env.PROJECT_DIRECTORY}") {
+                    bat '''
+                        @echo off
+                        podman build --file Containerfile --tag "%IMAGE_NAME%" . || exit /b 1
+                        podman image inspect "%IMAGE_NAME%" >nul || exit /b 1
+                    '''
+                }
+            }
+        }
+        stage('Deploy') {
+            steps {
+                withCredentials([
+                    string(credentialsId: env.JWT_CREDENTIAL_ID, variable: 'JWT_SECRET'),
+                    string(credentialsId: env.INTERNAL_CREDENTIAL_ID, variable: 'INTERNAL_SECRET'),
+                    string(credentialsId: env.DB_URL_CREDENTIAL_ID, variable: 'DB_URL'),
+                    usernamePassword(credentialsId: env.DB_CREDENTIAL_ID, usernameVariable: 'DB_USER', passwordVariable: 'DB_PASSWORD'),
+                    string(credentialsId: env.ADMIN_EMAIL_CREDENTIAL_ID, variable: 'DEV_ADMIN_EMAIL'),
+                    string(credentialsId: env.ADMIN_PASSWORD_CREDENTIAL_ID, variable: 'DEV_ADMIN_PASSWORD')
+                ]) {
+                    powershell '''
+                    $ErrorActionPreference = "Stop"
+                    $runArgs = @(
+                        "run",
+                        "-d",
+                        "--name",
+                        $env:CONTAINER_NAME,
+                        "--hostname",
+                        $env:CONTAINER_NAME,
+                        "--network",
+                        $env:PODMAN_NETWORK,
+                        "--restart=unless-stopped",
+                        "-p",
+                        "$($env:HOST_PORT):$($env:CONTAINER_PORT)",
+                        "--env",
+                        "SERVER_ADDRESS=0.0.0.0",
+                        "--env",
+                        "SERVER_PORT=$env:CONTAINER_PORT",
+                        "--env",
+                        "EUREKA_URL=$env:EUREKA_SERVER_URL",
+                        "--env",
+                        "SERVICE_HOSTNAME=$env:CONTAINER_NAME",
+                        "--env",
+                        "EUREKA_INSTANCE_PREFERIPADDRESS=false",
+                        "--env",
+                        "EUREKA_INSTANCE_NONSECUREPORT=$env:CONTAINER_PORT",
+                        "--env",
+                        "GATEWAY_URL=$env:GATEWAY_URL",
+                        "--env",
+                        "PUBLIC_GATEWAY_URL",
+                        "--env",
+                        "JWT_SECRET",
+                        "--env",
+                        "INTERNAL_SECRET",
+                        "--env",
+                        "DB_URL",
+                        "--env",
+                        "DB_USER",
+                        "--env",
+                        "DB_PASSWORD",
+                        "--env",
+                        "DB_SCHEMA",
+                        "--env",
+                        "STORAGE_DIR=/storage",
+                        "-v",
+                        "$($env:STORAGE_VOLUME):/storage",
+                        "--env",
+                        "DEV_ADMIN_PASSWORD",
+                        "--env",
+                        "DEV_ADMIN_EMAIL",
+                        $env:IMAGE_NAME
+                    )
+                    & podman @runArgs
+                    if ($LASTEXITCODE -ne 0) { throw "Container deployment failed" }
+                        '''
+                }
+            }
+        }
+        stage('Verify Deployment') {
+            steps {
+                powershell '''
+                    $url = "http://localhost:$($env:HOST_PORT)/actuator/health/readiness"
+                    for ($i = 1; $i -le 24; $i++) {
+                        try {
+                            $r = Invoke-RestMethod -Uri $url -TimeoutSec 5
+                            if ($r.status -eq "UP") {
+                                $all = Invoke-RestMethod -Uri "http://localhost:$($env:HOST_PORT)/actuator/health" -TimeoutSec 5
+                                if ($all.status -ne "UP") { throw "Aggregate health not UP" }
+                                
+                                Write-Host "[SUCCESS] $url"
+                                exit 0
+                            }
+                        } catch { Write-Host "Waiting for readiness: attempt $i" }
+                        Start-Sleep -Seconds 5
+                    }
+                    throw "Deployment readiness failed"
+                '''
+            }
+        }
+    }
+    post {
+        always { junit testResults: '**/target/surefire-reports/TEST-*.xml', allowEmptyResults: true }
+        success { echo "[SUCCESS] ${env.CONTAINER_NAME} deployed on ${env.HOST_PORT}" }
+        failure { echo '[ERROR] Deployment failed. Inspect the container logs in a restricted terminal; do not print secrets.' }
+        cleanup {
+            bat(returnStatus: true, script: '''
+                @echo off
+                podman ps --all --filter "name=%CONTAINER_NAME%"
+            ''')
+            deleteDir()
+        }
+    }
+}

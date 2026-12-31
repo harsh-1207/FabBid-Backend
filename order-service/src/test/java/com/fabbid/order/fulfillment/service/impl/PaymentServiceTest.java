@@ -31,4 +31,19 @@ class PaymentServiceTest {
  @Test void rejectedProofCanBeReplaced() throws Exception{service.submit(id,"advance","UTR",proof());actor("SUPPLIER");assertThrows(ApiException.class,()->service.review(id,"advance",false," "));service.review(id,"advance",false,"Incorrect amount");actor("BUYER");service.submit(id,"advance","UTR2",proof());assertNull(po.advancePaymentRejectionReason);assertEquals("UTR2",po.advancePaymentReference);}
  @Test void verifiedProofImmutable(){po.advancePaymentStatus="VERIFIED";assertThrows(ApiException.class,()->service.submit(id,"advance","UTR",proof()));}
  @Test void invalidFileRejected(){assertThrows(ApiException.class,()->service.submit(id,"advance","UTR",new MockMultipartFile("file","fake.pdf","application/pdf",new byte[]{1,2,3})));}
+
+ @Test void unknownPaymentStage(){assertThrows(ApiException.class,()->service.submit(id,"invalid","UTR",proof()));}
+ @Test void missingAdvanceInvoice(){po.advanceInvoiceGeneratedAt=null;assertThrows(ApiException.class,()->service.submit(id,"advance","UTR",proof()));}
+ @Test void emptyReference(){assertThrows(ApiException.class,()->service.submit(id,"advance"," ",proof()));}
+ @Test void referenceTooLong(){assertThrows(ApiException.class,()->service.submit(id,"advance","x".repeat(101),proof()));}
+ @Test void emptyProof(){assertThrows(ApiException.class,()->service.submit(id,"advance","UTR",new MockMultipartFile("file",new byte[0])));}
+ @Test void duplicateSubmission() throws Exception{service.submit(id,"advance","UTR",proof());assertThrows(ApiException.class,()->service.submit(id,"advance","UTR2",proof()));}
+ @Test void cannotReviewWithoutProof(){actor("SUPPLIER");assertThrows(ApiException.class,()->service.review(id,"advance",true,null));}
+ @Test void proofNotFound(){assertThrows(ApiException.class,()->service.proof(id,"advance"));}
+ @Test void validBalancePayment() throws Exception{po.orderStatus=OrderStatus.READY_FOR_DISPATCH;po.finalInvoiceGeneratedAt=OffsetDateTime.now();service.submit(id,"balance","UTR",proof());assertEquals("SUBMITTED",po.finalPaymentStatus);actor("SUPPLIER");service.review(id,"balance",true,null);assertEquals("VERIFIED",po.finalPaymentStatus);}
+ @Test void pdfSignatureRecognized(){assertEquals("application/pdf",PaymentService.proofType(new byte[]{37,80,68,70,45}));}
+ @Test void pngSignatureRecognized(){assertEquals("image/png",PaymentService.proofType(new byte[]{(byte)137,80,78,71,13,10,26,10}));}
+ @Test void jpegSignatureRecognized(){assertEquals("image/jpeg",PaymentService.proofType(new byte[]{(byte)255,(byte)216,(byte)255}));}
+ @Test void truncatedSignatureRejected(){assertNull(PaymentService.proofType(new byte[]{37,80,68,70}));}
+
 }

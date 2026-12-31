@@ -29,25 +29,28 @@ public class AdminInitializer {
   }
 
   @Bean
-  public ApplicationRunner seedAdmin() {
+  @org.springframework.core.annotation.Order(100)
+  public ApplicationRunner seedAdmin(
+      @org.springframework.beans.factory.annotation.Value("${fabbid.admin-email}") String adminEmail,
+      @org.springframework.beans.factory.annotation.Value("${fabbid.admin-password}") String adminPassword) {
     return args ->
         transactionTemplate.executeWithoutResult(
             tx -> {
               String email =
-                  System.getenv()
-                      .getOrDefault("DEV_ADMIN_EMAIL", "admin@fabbid.local")
+                  adminEmail
                       .trim()
                       .toLowerCase(Locale.ROOT);
               if (companyRepository.findFirstByCompanyRole(CompanyRole.ADMIN) == null) {
                 state(
                     companyRepository.findFirstByEmail(email) == null,
                     "Admin email already in use");
+                require(com.fabbid.identity.common.util.RegistrationRules.password(adminPassword), "Invalid configured admin password");
                 Company c = new Company();
                 c.companyName = "FabBid Administrator";
                 c.email = email;
                 c.passwordHash =
                     passwords.encode(
-                        System.getenv().getOrDefault("DEV_ADMIN_PASSWORD", "FabBidAdmin@2026"));
+                        adminPassword);
                 c.companyRole = CompanyRole.ADMIN;
                 c.verificationStatus = VerificationStatus.APPROVED;
                 companyRepository.save(c);

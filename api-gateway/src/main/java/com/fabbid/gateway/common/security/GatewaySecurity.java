@@ -24,6 +24,7 @@ public class GatewaySecurity implements WebFilter, Ordered {
 
   private final byte[] key;
   private final String secret;
+  @Value("${fabbid.gateway}") private String gatewayUrl;
   private final ConcurrentHashMap<String, Ticket> tickets = new ConcurrentHashMap<>();
 
   public GatewaySecurity(
@@ -142,7 +143,7 @@ public class GatewaySecurity implements WebFilter, Ordered {
       if (c == null) return reject(ex, 401, "Authentication required");
       Claims issued = c;
       return org.springframework.web.reactive.function.client.WebClient.create(
-              System.getenv().getOrDefault("GATEWAY_URL", "http://localhost:8080"))
+              gatewayUrl)
           .get()
           .uri("/internal/v1/identity/companies/" + issued.id() + "/eligibility")
           .header("X-Service-Secret", secret)

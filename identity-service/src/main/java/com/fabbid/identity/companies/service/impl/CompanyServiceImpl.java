@@ -80,6 +80,8 @@ public class CompanyServiceImpl implements CompanyService {
         c,
         b,
         c.verificationStatus == VerificationStatus.NOT_SUBMITTED && docs(c.id).isEmpty());
+    if (c.gstNumber != null) state(!companyRepository.existsByGstNumberAndIdNot(c.gstNumber, c.id), "GST number already exists");
+    if (c.registrationNumber != null) state(!companyRepository.existsByRegistrationNumberAndIdNot(c.registrationNumber, c.id), "Registration number already exists");
     entityManager.flush();
     return CompanyMapper.toMap(c);
   }

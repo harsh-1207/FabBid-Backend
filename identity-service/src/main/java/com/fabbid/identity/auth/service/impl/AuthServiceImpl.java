@@ -90,8 +90,9 @@ public class AuthServiceImpl implements AuthService {
     require(com.fabbid.identity.common.util.RegistrationRules.registration(c.registrationNumber), "Enter valid CIN or LLPIN");
     registrationProfile(c, request);
     state(companyRepository.findFirstByEmail(c.email) == null, "Email already registered");
-    companyRepository.save(c);
-    entityManager.flush();
+    state(!companyRepository.existsByGstNumber(c.gstNumber), "GST number already exists");
+    state(!companyRepository.existsByRegistrationNumber(c.registrationNumber), "Registration number already exists");
+    companyRepository.saveAndFlush(c);
     admins("New company", c.companyName + " registered", c.id);
     return new RegistrationResponse(c.id, c.companyName, c.companyRole, c.status,
         c.verificationStatus, "UPLOAD_DOCUMENTS");

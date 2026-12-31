@@ -5,7 +5,7 @@ import jakarta.persistence.Converter;
 import java.util.UUID;
 
 /**
- * EclipseLink 4.0.5's default UUID converter cannot read SQL NULL; H2 returns native UUID values.
+ * EclipseLink 4.0.5's default UUID converter cannot read SQL NULL; PostgreSQL returns native UUID values.
  */
 @Converter
 public class NullableUuidConverter implements AttributeConverter<UUID, UUID> {

@@ -1,6 +1,6 @@
 server:
-  port: 8085
-  address: localhost
+  port: ${SERVER_PORT}
+  address: ${SERVER_ADDRESS}
 spring:
   application:
     name: admin-service
@@ -17,15 +17,16 @@ spring:
             readTimeout: 20000
 fabbid:
   owner: admin
-  gateway: ${GATEWAY_URL:http://localhost:8080}
+  gateway: ${GATEWAY_URL}
+  public-gateway: ${PUBLIC_GATEWAY_URL}
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_URL}
     registry-fetch-interval-seconds: 5
   instance:
-    hostname: localhost
-    prefer-ip-address: false
+    hostname: ${SERVICE_HOSTNAME}
+    prefer-ip-address: ${SERVICE_PREFER_IP:false}
 management:
   endpoint:
     health:
@@ -36,5 +37,5 @@ management:
       exposure:
         include: health,info
 fabbid-security:
-  internal-secret: ${INTERNAL_SECRET:local-fabbid-internal-dev-only-change-me-4B1A8C9D}
-  jwt-secret: ${JWT_SECRET:local-fabbid-jwt-dev-only-change-me-9D7C2A6F}
+  internal-secret: ${INTERNAL_SECRET}
+  jwt-secret: ${JWT_SECRET}

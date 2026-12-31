@@ -21,7 +21,7 @@ public class FileStorageService {
   private final ObjectMapper mapper;
 
   public FileStorageService(
-      @Value("${fabbid.storage:./storage}") String directory, ObjectMapper mapper) {
+      @Value("${fabbid.storage}") String directory, ObjectMapper mapper) {
     this.root = Path.of(directory).toAbsolutePath().normalize();
     this.mapper = mapper;
   }

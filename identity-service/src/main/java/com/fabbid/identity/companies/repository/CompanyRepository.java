@@ -17,6 +17,11 @@ public interface CompanyRepository extends JpaRepository<Company, UUID> {
 
   Company findFirstByEmail(String email);
 
+  boolean existsByGstNumber(String gstNumber);
+  boolean existsByRegistrationNumber(String registrationNumber);
+  boolean existsByGstNumberAndIdNot(String gstNumber, UUID id);
+  boolean existsByRegistrationNumberAndIdNot(String registrationNumber, UUID id);
+
   List<Company> findAllByCompanyRoleAndStatus(CompanyRole companyRole, CompanyStatus status);
 
   List<Company> findAllByCompanyRoleAndIndustryAndStatusAndVerificationStatus(

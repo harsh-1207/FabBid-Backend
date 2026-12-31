@@ -1,6 +1,6 @@
 server:
-  port: 8080
-  address: localhost
+  port: ${SERVER_PORT}
+  address: ${SERVER_ADDRESS}
 spring:
   application:
     name: api-gateway
@@ -12,11 +12,11 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_URL}
     registry-fetch-interval-seconds: 5
   instance:
-    hostname: localhost
-    prefer-ip-address: false
+    hostname: ${SERVICE_HOSTNAME}
+    prefer-ip-address: ${SERVICE_PREFER_IP:false}
 management:
   endpoint:
     health:
@@ -27,8 +27,8 @@ management:
       exposure:
         include: health,info
 fabbid-security:
-  internal-secret: ${INTERNAL_SECRET:local-fabbid-internal-dev-only-change-me-4B1A8C9D}
-  jwt-secret: ${JWT_SECRET:local-fabbid-jwt-dev-only-change-me-9D7C2A6F}
+  internal-secret: ${INTERNAL_SECRET}
+  jwt-secret: ${JWT_SECRET}
 springdoc:
   swagger-ui:
     urls:
@@ -42,3 +42,6 @@ springdoc:
         url: /docs/order/v3/api-docs
       - name: admin
         url: /docs/admin/v3/api-docs
+fabbid:
+  gateway: ${GATEWAY_URL}
+  frontend-origin: ${FRONTEND_ORIGIN}
