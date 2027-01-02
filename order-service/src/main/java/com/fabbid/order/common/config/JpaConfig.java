@@ -30,6 +30,8 @@ public class JpaConfig {
     if (!schema.matches("[a-z_][a-z0-9_]*")) throw new IllegalArgumentException("Invalid DB_SCHEMA");
     Properties properties = new Properties();
     properties.setProperty("currentSchema", schema);
+    // Let PostgreSQL infer UUID types for nullable EclipseLink parameters.
+    properties.setProperty("stringtype", "unspecified");
     ds.setConnectionProperties(properties);
     String actualSchema = new JdbcTemplate(ds).queryForObject("SELECT current_schema()", String.class);
     if (!schema.equals(actualSchema)) throw new IllegalStateException("Configured DB_SCHEMA does not exist or is not accessible");

@@ -30,6 +30,14 @@ class AuthServiceImplTest {
     @Test void registersBuyer() { var result=service.register(valid());assertEquals(CompanyRole.BUYER,result.companyRole());assertEquals("UPLOAD_DOCUMENTS",result.nextStep());verify(companies).saveAndFlush(any(Company.class)); }
     @Test void registersSupplier() { assertEquals(CompanyRole.SUPPLIER,service.register(request(CompanyRole.SUPPLIER,Industry.STEEL,"supplier@example.test",PASSWORD,GST,CIN)).companyRole()); }
     @Test void loginIssuesAccessAndRefresh() { var c=activeCompany();when(companies.findFirstByEmail("test@example.test")).thenReturn(c);when(passwords.matches(PASSWORD,"hash")).thenReturn(true);var result=service.login(new LoginRequest("test@example.test",PASSWORD));assertNotNull(result.accessToken());assertNotNull(result.refreshToken());assertNotNull(c.lastLoginAt); }
+    @Test void reviewTokenCoversAtLeastOneHour() throws Exception {
+      var c=activeCompany();when(companies.findFirstByEmail("test@example.test")).thenReturn(c);
+      when(passwords.matches(PASSWORD,"hash")).thenReturn(true);
+      var result=service.login(new LoginRequest("test@example.test",PASSWORD));
+      var claims=com.nimbusds.jwt.SignedJWT.parse(result.accessToken()).getJWTClaimsSet();
+      assertEquals(4500,result.expiresIn());
+      assertEquals(4500_000L,claims.getExpirationTime().getTime()-claims.getIssueTime().getTime());
+    }
     @Test void refreshRotatesToken() { var c=activeCompany();when(companies.findFirstByEmail("test@example.test")).thenReturn(c);when(companies.findById(c.id)).thenReturn(Optional.of(c));when(passwords.matches(PASSWORD,"hash")).thenReturn(true);var first=service.login(new LoginRequest("test@example.test",PASSWORD));var refreshed=service.refresh(first.refreshToken());assertNotEquals(first.refreshToken(),refreshed.refreshToken());assertThrows(ApiException.class,()->service.refresh(first.refreshToken())); }
   }
   @Nested class NegativeTests {

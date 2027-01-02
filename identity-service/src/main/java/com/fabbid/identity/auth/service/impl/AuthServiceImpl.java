@@ -43,6 +43,9 @@ public class AuthServiceImpl implements AuthService {
   private final PasswordEncoder passwords;
   private final byte[] jwt;
   private final String dummy;
+  // Keep a fresh review login valid beyond a one-hour presentation.
+  private static final int ACCESS_TOKEN_SECONDS = 75 * 60;
+  private static final long REFRESH_IDLE_MILLIS = 90 * 60_000L;
   private record RefreshSession(UUID company, long deadline, long lastRenewal) {}
   private final Map<String,RefreshSession> refreshSessions = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.security.SecureRandom random = new java.security.SecureRandom();
@@ -51,7 +54,7 @@ public class AuthServiceImpl implements AuthService {
   @Transactional public LoginResponse refresh(String token){
     if(token==null||token.length()>128)throw new ApiException(401,"Session expired");
     var session=refreshSessions.remove(hash(token));long t=System.currentTimeMillis();
-    if(session==null||session.deadline()<t||session.lastRenewal()+30*60000L<t)throw new ApiException(401,"Session expired");
+    if(session==null||session.deadline()<t||session.lastRenewal()+REFRESH_IDLE_MILLIS<t)throw new ApiException(401,"Session expired");
     var c=companyRepository.findById(session.company()).orElseThrow(()->new ApiException(401,"Session expired"));
     if(c.status!=CompanyStatus.ACTIVE)throw new ApiException(401,"Session expired");
     return issue(c,newRefresh(new RefreshSession(c.id,session.deadline(),t)));
@@ -108,7 +111,7 @@ public class AuthServiceImpl implements AuthService {
         || c == null
         || c.status != CompanyStatus.ACTIVE) throw new ApiException(401, "Invalid credentials");
     long millis=System.currentTimeMillis();
-    refreshSessions.entrySet().removeIf(entry->entry.getValue().deadline()<millis||entry.getValue().lastRenewal()+30*60000L<millis);
+    refreshSessions.entrySet().removeIf(entry->entry.getValue().deadline()<millis||entry.getValue().lastRenewal()+REFRESH_IDLE_MILLIS<millis);
     c.lastLoginAt = now();
     return issue(c,newRefresh(new RefreshSession(c.id,millis+12*3600000L,millis)));
   }
@@ -122,7 +125,7 @@ public class AuthServiceImpl implements AuthService {
               .issuer("fabbid-identity")
               .audience("fabbid-api")
               .issueTime(Date.from(t.toInstant()))
-              .expirationTime(Date.from(t.plusMinutes(15).toInstant()))
+              .expirationTime(Date.from(t.plusSeconds(ACCESS_TOKEN_SECONDS).toInstant()))
               .jwtID(UUID.randomUUID().toString())
               .claim("companyId", c.id.toString())
               .claim("role", c.companyRole.name())
@@ -130,7 +133,7 @@ public class AuthServiceImpl implements AuthService {
               .build();
       var signed = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
       signed.sign(new MACSigner(jwt));
-      return new LoginResponse(signed.serialize(), "Bearer", 900, CompanyMapper.toSummary(c),refreshToken);
+      return new LoginResponse(signed.serialize(), "Bearer", ACCESS_TOKEN_SECONDS, CompanyMapper.toSummary(c),refreshToken);
     } catch (JOSEException ex) {
       throw new IllegalStateException(ex);
     }
